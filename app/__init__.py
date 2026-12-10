@@ -22,6 +22,6 @@ def create_app(config_name):
     db.init_app(app)
     migrate.init_app(app, db)
 
-    app.register_blueprint(main_bp, url_prefix="/main")
+    app.register_blueprint(main_bp)
 
     return app
