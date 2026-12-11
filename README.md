@@ -78,3 +78,15 @@ flask --app wsgi db upgrade
 
 Migrations have not been initialized yet and are not required to run
 the current application.
+
+## License
+
+Copyright © 2026 Ashlyn Williams.
+
+This project is licensed under the PolyForm Noncommercial License 1.0.0.
+
+Personal, educational, and other permitted noncommercial use is free. Commercial use, resale, and for-profit distribution require separate written permission from the copyright holder, except where expressly permitted by the license.
+
+See [LICENSE](LICENSE) for the complete terms.
+
+User-uploaded projects and externally linked repositories retain their respective ownership and licensing terms.
