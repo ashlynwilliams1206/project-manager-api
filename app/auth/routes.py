@@ -1,0 +1,79 @@
+from flask import Blueprint, jsonify, request
+from werkzeug.security import generate_password_hash
+from sqlalchemy.exc import IntegrityError
+
+from app.extensions import db
+from app.models import User
+
+
+auth_bp = Blueprint("auth", __name__)
+
+
+@auth_bp.post("/users")
+def register():
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({
+            "code": "validation_error",
+            "message": "Request body must be a JSON object",
+            "details": {}
+        }), 400
+
+    email = data.get("email")
+    password = data.get("password")
+    errors = {}
+
+    if not isinstance(email, str):
+        errors["email"] = "Email is required and must be a string"
+    else:
+        email = email.strip().lower()
+
+        if not 3 <= len(email) <= 255:
+            errors["email"] = "Email must be 3-255 characters"
+
+    if not isinstance(password, str):
+        errors["password"] = "Password is required and must be a string"
+    elif not 8 <= len(password) <= 128:
+        errors["password"] = "Password must be 8-128 characters"
+
+    if errors:
+        return jsonify({
+            "code": "validation_error",
+            "message": "Invalid registration data",
+            "details": errors
+        }), 400
+
+    if User.query.filter_by(email=email).first():
+        return jsonify({
+            "code": "email_taken",
+            "message": "Email already exists",
+            "details": {}
+        }), 409
+
+    user = User(
+        email=email,
+        password_hash=generate_password_hash(password)
+    )
+
+    db.session.add(user)
+
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+
+        if User.query.filter_by(email=email).first():
+            return jsonify({
+                "code": "email_taken",
+                "message": "Email already exists",
+                "details": {}
+            }), 409
+
+        raise
+
+    return jsonify({
+        "id": user.id,
+        "email": user.email,
+        "created_at": user.created_at.isoformat()
+    }), 201
