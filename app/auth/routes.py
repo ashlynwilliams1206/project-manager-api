@@ -1,4 +1,7 @@
-from flask import Blueprint, jsonify, request
+from datetime import datetime, timedelta, timezone
+
+import jwt
+from flask import Blueprint, jsonify, request, current_app
 from werkzeug.security import generate_password_hash, check_password_hash
 from sqlalchemy.exc import IntegrityError
 
@@ -86,3 +89,48 @@ def verify_credentials(email, password):
         return False
 
     return check_password_hash(user.password_hash, password)
+
+
+@auth_bp.post("/login")
+def login():
+    data = request.get_json(silent=True)
+
+    invalid_credentials = {
+        "code": "invalid_credentials",
+        "message": "Invalid email or password",
+        "details": {}
+    }
+
+    if not isinstance(data, dict):
+        return jsonify(invalid_credentials), 401
+
+    email = data.get("email")
+    password = data.get("password")
+
+    if not isinstance(email, str) or not isinstance(password, str):
+        return jsonify(invalid_credentials), 401
+
+    email = email.strip().lower()
+
+    user = User.query.filter_by(email=email).first()
+
+    if user is None or not check_password_hash(
+        user.password_hash, password
+    ):
+        return jsonify(invalid_credentials), 401
+
+    payload = {
+        "sub": str(user.id),
+        "role": "user",
+        "exp": datetime.now(timezone.utc) + timedelta(
+            seconds=current_app.config["JWT_LIFETIME_SECONDS"]
+        )
+    }
+
+    token = jwt.encode(
+        payload,
+        current_app.config["JWT_SECRET"],
+        algorithm="HS256"
+    )
+
+    return jsonify({"token": token}), 200
