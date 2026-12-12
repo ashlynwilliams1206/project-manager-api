@@ -1,12 +1,13 @@
 from datetime import datetime, timedelta, timezone
 
 import jwt
-from flask import Blueprint, jsonify, request, current_app
+from flask import Blueprint, jsonify, request, current_app, g
 from werkzeug.security import generate_password_hash, check_password_hash
 from sqlalchemy.exc import IntegrityError
 
 from app.extensions import db
 from app.models import User
+from app.auth.decorators import token_required
 
 
 auth_bp = Blueprint("auth", __name__)
@@ -134,3 +135,22 @@ def login():
     )
 
     return jsonify({"token": token}), 200
+
+
+@auth_bp.get("/profile")
+@token_required
+def profile():
+    user = db.session.get(User, g.current_user_id)
+
+    if user is None:
+        return jsonify({
+            "code": "invalid_token",
+            "message": "Missing or invalid token",
+            "details": {}
+        }), 401
+
+    return jsonify({
+        "id": user.id,
+        "email": user.email,
+        "created_at": user.created_at.isoformat()
+    }), 200
