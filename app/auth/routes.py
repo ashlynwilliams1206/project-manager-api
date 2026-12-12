@@ -1,5 +1,5 @@
 from flask import Blueprint, jsonify, request
-from werkzeug.security import generate_password_hash
+from werkzeug.security import generate_password_hash, check_password_hash
 from sqlalchemy.exc import IntegrityError
 
 from app.extensions import db
@@ -77,3 +77,12 @@ def register():
         "email": user.email,
         "created_at": user.created_at.isoformat()
     }), 201
+
+def verify_credentials(email, password):
+    email = email.strip().lower()
+    user = User.query.filter_by(email=email).first()
+
+    if user is None:
+        return False
+
+    return check_password_hash(user.password_hash, password)
