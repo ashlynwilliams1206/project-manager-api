@@ -122,7 +122,7 @@ def login():
 
     payload = {
         "sub": str(user.id),
-        "role": "user",
+        "role": user.role,
         "exp": datetime.now(timezone.utc) + timedelta(
             seconds=current_app.config["JWT_LIFETIME_SECONDS"]
         )
@@ -243,4 +243,28 @@ def update_profile():
         "id": user.id,
         "email": user.email,
         "created_at": user.created_at.isoformat()
+    }), 200
+
+
+@auth_bp.get("/admin/status")
+@token_required
+def admin_status():
+    user = db.session.get(User, g.current_user_id)
+
+    if user is None:
+        return jsonify({
+            "code": "invalid_token",
+            "message": "Missing or invalid token",
+            "details": {}
+        }), 401
+
+    if user.role != "admin":
+        return jsonify({
+            "code": "forbidden",
+            "message": "Admin access required",
+            "details": {}
+        }), 403
+
+    return jsonify({
+        "status": "ok"
     }), 200
