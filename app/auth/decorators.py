@@ -31,6 +31,13 @@ def token_required(func):
 
             user_id = int(payload["sub"])
 
+        except jwt.ExpiredSignatureError:
+            return jsonify({
+                "code": "token_expired",
+                "message": "Token has expired",
+                "details": {}
+            }), 401
+
         except (jwt.InvalidTokenError, ValueError, TypeError):
             return jsonify(unauthorized), 401
 
