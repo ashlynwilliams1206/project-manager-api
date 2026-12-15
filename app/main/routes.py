@@ -109,3 +109,18 @@ def list_projects():
     return jsonify([
         project_to_dict(project) for project in projects
     ]), 200
+
+
+@main_bp.get("/projects/<int:id>")
+@token_required
+def get_project(id):
+    project = db.session.get(Project, id)
+
+    if project is None:
+        return jsonify({
+            "code": "not_found",
+            "message": "Project not found",
+            "details": {}
+        }), 404
+
+    return jsonify(project_to_dict(project)), 200
