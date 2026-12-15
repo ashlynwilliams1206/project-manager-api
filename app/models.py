@@ -17,6 +17,8 @@ class User(db.Model):
         default="user",
         server_default="user"
     )
+    projects = db.relationship("Project", back_populates="user")
+
 
 class Project(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -34,3 +36,4 @@ class Project(db.Model):
         default=lambda: datetime.now(timezone.utc),
         nullable=False
     )
+    user = db.relationship("User", back_populates="projects")
