@@ -31,6 +31,18 @@ def project_to_dict(project):
     }
 
 
+def get_owned_project(project_id):
+    project = db.session.get(Project, project_id)
+
+    if project is None:
+        return None
+
+    if project.user_id != g.current_user_id:
+        return None
+
+    return project
+
+
 @main_bp.post("/projects")
 @token_required
 def create_project():
@@ -114,7 +126,7 @@ def list_projects():
 @main_bp.get("/projects/<int:id>")
 @token_required
 def get_project(id):
-    project = db.session.get(Project, id)
+    project = get_owned_project(id)
 
     if project is None:
         return jsonify({
@@ -129,7 +141,7 @@ def get_project(id):
 @main_bp.patch("/projects/<int:id>")
 @token_required
 def update_project(id):
-    project = db.session.get(Project, id)
+    project = get_owned_project(id)
 
     if project is None:
         return jsonify({
@@ -187,7 +199,7 @@ def update_project(id):
 @main_bp.delete("/projects/<int:id>")
 @token_required
 def delete_project(id):
-    project = db.session.get(Project, id)
+    project = get_owned_project(id)
 
     if project is None:
         return jsonify({
