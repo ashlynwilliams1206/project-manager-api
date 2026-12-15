@@ -124,3 +124,79 @@ def get_project(id):
         }), 404
 
     return jsonify(project_to_dict(project)), 200
+
+
+@main_bp.patch("/projects/<int:id>")
+@token_required
+def update_project(id):
+    project = db.session.get(Project, id)
+
+    if project is None:
+        return jsonify({
+            "code": "not_found",
+            "message": "Project not found",
+            "details": {}
+        }), 404
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict) or not data:
+        return jsonify({
+            "code": "validation_error",
+            "message": "Request body must be a non-empty JSON object",
+            "details": {}
+        }), 400
+
+    errors = {}
+
+    allowed_fields = {
+        "name": 255,
+        "description": None,
+        "priority": 20,
+        "status": 20
+    }
+
+    for field, value in data.items():
+        if field not in allowed_fields:
+            errors[field] = "Field cannot be updated"
+        elif not isinstance(value, str) or not value.strip():
+            errors[field] = "Must be a non-empty string"
+        elif (
+            allowed_fields[field] is not None
+            and len(value.strip()) > allowed_fields[field]
+        ):
+            errors[field] = (
+                f"Must not exceed {allowed_fields[field]} characters"
+            )
+
+    if errors:
+        return jsonify({
+            "code": "validation_error",
+            "message": "Invalid project data",
+            "details": errors
+        }), 400
+
+    for field, value in data.items():
+        setattr(project, field, value.strip())
+
+    db.session.commit()
+
+    return jsonify(project_to_dict(project)), 200
+
+
+@main_bp.delete("/projects/<int:id>")
+@token_required
+def delete_project(id):
+    project = db.session.get(Project, id)
+
+    if project is None:
+        return jsonify({
+            "code": "not_found",
+            "message": "Project not found",
+            "details": {}
+        }), 404
+
+    db.session.delete(project)
+    db.session.commit()
+
+    return "", 204
