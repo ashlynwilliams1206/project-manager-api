@@ -8,6 +8,9 @@ from app.auth.decorators import token_required
 
 
 main_bp = Blueprint("main", __name__)
+DEFAULT_PAGE = 1
+DEFAULT_PER_PAGE = 10
+MAX_PER_PAGE = 50
 
 
 @main_bp.get("/main/ping")
@@ -111,13 +114,62 @@ def list_projects():
             "details": {}
         }), 401
 
-    projects = Project.query.filter_by(
-        user_id=g.current_user_id
-    ).all()
+    errors = {}
 
-    return jsonify([
-        project_to_dict(project) for project in projects
-    ]), 200
+    try:
+        page = int(request.args.get("page", DEFAULT_PAGE))
+
+        if page < 1:
+            errors["page"] = "Must be at least 1"
+
+    except ValueError:
+        errors["page"] = "Must be an integer"
+
+    try:
+        per_page = int(request.args.get(
+            "per_page", DEFAULT_PER_PAGE
+        ))
+
+        if not 1 <= per_page <= MAX_PER_PAGE:
+            errors["per_page"] = (
+                f"Must be between 1 and {MAX_PER_PAGE}"
+            )
+
+    except ValueError:
+        errors["per_page"] = "Must be an integer"
+
+    if errors:
+        return jsonify({
+            "code": "validation_error",
+            "message": "Invalid pagination parameters",
+            "details": errors
+        }), 400
+
+    query = Project.query.filter_by(
+        user_id=g.current_user_id
+    )
+
+    total = query.count()
+    pages = (total + per_page - 1) // per_page
+
+    if page > pages:
+        projects = []
+    else:
+        offset = (page - 1) * per_page
+
+        projects = query.order_by(Project.id.asc()).offset(
+            offset
+        ).limit(per_page).all()
+
+    return jsonify({
+        "items": [
+            project_to_dict(project) for project in projects
+        ],
+        "page": page,
+        "per_page": per_page,
+        "total": total,
+        "pages": pages
+    }), 200
 
 
 @main_bp.get("/projects/<int:id>")
