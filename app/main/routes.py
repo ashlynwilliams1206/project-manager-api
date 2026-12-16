@@ -1,26 +1,16 @@
 
-from flask import Blueprint, jsonify, request, g, abort
+from flask import jsonify, request, g, abort
 
 from app.validation import read_json_object
 from app.extensions import db
 from app.models import Project, User
 from app.auth.decorators import token_required
+from . import main_bp
 
 
-main_bp = Blueprint("main", __name__)
 DEFAULT_PAGE = 1
 DEFAULT_PER_PAGE = 10
 MAX_PER_PAGE = 50
-
-
-@main_bp.get("/main/ping")
-def ping():
-    return jsonify({"status": "ok"}), 200
-
-
-@main_bp.get("/health")
-def health():
-    return jsonify({"status": "ok"}), 200
 
 
 def project_to_dict(project):

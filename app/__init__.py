@@ -4,7 +4,7 @@ from werkzeug.exceptions import HTTPException
 
 from .auth.routes import auth_bp
 from .extensions import db, migrate
-from .main.routes import main_bp
+from .main import main_bp
 from .config import DevelopmentConfig, TestingConfig, ProductionConfig
 
 
