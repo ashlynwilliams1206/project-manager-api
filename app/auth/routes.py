@@ -5,6 +5,7 @@ from flask import Blueprint, jsonify, request, current_app, g
 from werkzeug.security import generate_password_hash, check_password_hash
 from sqlalchemy.exc import IntegrityError
 
+from app.validation import read_json_object
 from app.extensions import db
 from app.models import User
 from app.auth.decorators import token_required
@@ -15,14 +16,10 @@ auth_bp = Blueprint("auth", __name__)
 
 @auth_bp.post("/users")
 def register():
-    data = request.get_json(silent=True)
+    data, error = read_json_object()
 
-    if not isinstance(data, dict):
-        return jsonify({
-            "code": "validation_error",
-            "message": "Request body must be a JSON object",
-            "details": {}
-        }), 400
+    if error is not None:
+        return error
 
     email = data.get("email")
     password = data.get("password")

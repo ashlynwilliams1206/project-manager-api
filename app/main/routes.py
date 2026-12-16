@@ -1,6 +1,7 @@
 
-from flask import Blueprint, jsonify, request, g
+from flask import Blueprint, jsonify, request, g, abort
 
+from app.validation import read_json_object
 from app.extensions import db
 from app.models import Project, User
 from app.auth.decorators import token_required
@@ -38,7 +39,7 @@ def get_owned_project(project_id):
         return None
 
     if project.user_id != g.current_user_id:
-        return None
+        abort(403)
 
     return project
 
@@ -53,14 +54,10 @@ def create_project():
             "details": {}
         }), 401
 
-    data = request.get_json(silent=True)
+    data, error = read_json_object()
 
-    if not isinstance(data, dict):
-        return jsonify({
-            "code": "validation_error",
-            "message": "Request body must be a JSON object",
-            "details": {}
-        }), 400
+    if error is not None:
+        return error
 
     errors = {}
 
@@ -150,9 +147,12 @@ def update_project(id):
             "details": {}
         }), 404
 
-    data = request.get_json(silent=True)
+    data, error = read_json_object()
 
-    if not isinstance(data, dict) or not data:
+    if error is not None:
+        return error
+
+    if not data:
         return jsonify({
             "code": "validation_error",
             "message": "Request body must be a non-empty JSON object",
