@@ -60,53 +60,32 @@ see [API Usage](#api-usage) and [Manual API Verification](#manual-api-verificati
 ```text
 project-manager-api/
 ├── app/
-│   ├── __init__.py
-│   ├── config.py
-│   ├── extensions.py
-│   ├── models.py
-│   ├── validation.py
+│   ├── __init__.py          # Application factory and global error handling
+│   ├── config.py            # Environment-specific configuration
+│   ├── extensions.py        # SQLAlchemy and Flask-Migrate instances
+│   ├── models.py            # User and Project models
+│   ├── validation.py        # Shared request validation
 │   ├── auth/
 │   │   ├── __init__.py
-│   │   ├── decorators.py
-│   │   └── routes.py
+│   │   ├── decorators.py    # JWT verification and route protection
+│   │   └── routes.py        # Registration, login, profiles, admin access
 │   └── main/
 │       ├── __init__.py
-│       ├── health.py
-│       └── routes.py
+│       ├── health.py        # Health and connectivity endpoints
+│       └── routes.py        # Project CRUD, ownership, and pagination
 ├── docs/
 │   └── CRUD_WALKTHROUGH.md
-├── migrations/
-├── .dockerignore
-├── .env.example
-├── .gitignore
-├── Dockerfile
-├── docker-compose.yml
+├── migrations/              # Database schema migration history
+├── .dockerignore            # Docker build exclusions
+├── .env.example             # Environment configuration template
+├── .gitignore               # Version control exclusions
+├── Dockerfile               # Application image and Gunicorn startup
+├── docker-compose.yml       # Application and PostgreSQL services
 ├── LICENSE
 ├── README.md
-├── requirements.txt
-└── wsgi.py
+├── requirements.txt         # Pinned Python dependencies
+└── wsgi.py                  # Entry point and environment selection
 ```
-
-- `app/__init__.py` — Application factory, blueprint registration,
-and global HTTP error handling.
-- `app/config.py` — Development, testing, and production configuration.
-- `app/extensions.py` — SQLAlchemy and Flask-Migrate extension instances.
-- `app/models.py` — User and Project database models and relationships.
-- `app/validation.py` — Shared JSON request validation.
-- `app/auth/routes.py` — Registration, login, profile management,
-and admin access.
-- `app/auth/decorators.py` — JWT verification and route protection.
-- `app/main/health.py` — Application health and connectivity endpoints.
-- `app/main/routes.py` — Project CRUD, ownership enforcement,
-validation, and pagination.
-- `docs/` — Additional project documentation.
-- `migrations/` — Database schema migration history.
-- `Dockerfile` — Application image and Gunicorn startup configuration.
-- `docker-compose.yml` — Application and PostgreSQL service configuration.
-- `.dockerignore` — Excludes unnecessary and sensitive files from
-Docker builds.
-- `requirements.txt` — Pinned Python dependencies.
-- `wsgi.py` — Application entry point and environment selection.
 
 ## Data Models
 
@@ -140,7 +119,7 @@ than a user ID supplied by the client.
 
 ## Getting Started
 
-The application supports two execution environments:
+The application supports two local execution environments:
 
 - Docker Compose with PostgreSQL
 - Local Python virtual environment with SQLite
@@ -230,18 +209,12 @@ docker compose version
 
 ### Build and Start
 
-From a fresh clone, complete the repository and environment setup above
-before starting the containers:
+Complete the [repository setup](#clone-the-repository) and
+[environment configuration](#environment-configuration) before starting
+the containers.
 
-```bash
-git clone https://github.com/ashlynwilliams1206/project-manager-api.git
-cd project-manager-api
-cp .env.example .env
-```
-
-Skip these commands if you have already cloned the repository and created
-`.env`. Edit `.env` to replace both secret placeholders with separate
-values generated using `openssl rand -hex 32`.
+Ensure `.env` contains separate, securely generated values for
+`JWT_SECRET` and `POSTGRES_PASSWORD`.
 
 With Docker running, execute the following from the project root:
 
@@ -448,22 +421,29 @@ filtered by the authenticated user's ID.
 
 ## Deployment
 
-The application is hosted on Render using the Dockerfile and a hosted
-PostgreSQL database. Gunicorn listens on the port assigned by the host,
-and existing migrations run automatically before the server starts.
+The application is hosted on [Render](https://render.com/) using the project's Dockerfile, with a managed PostgreSQL database hosted on [Neon](https://neon.com/).
 
-The hosted environment uses production configuration, a PostgreSQL
-`DATABASE_URL` compatible with the Psycopg driver, `JWT_SECRET`, and
-`JWT_LIFETIME_SECONDS` (optional, defaults to 3600). Production credentials
-are configured on the host, not committed to Git.
+The application and database are hosted independently, allowing database records to persist across application restarts and redeployments. Gunicorn listens on the port assigned by Render, and existing database migrations run automatically before the server starts.
 
-Verify the deployed application:
+The hosted environment uses production configuration, a PostgreSQL `DATABASE_URL` compatible with the Psycopg driver, `JWT_SECRET`, and `JWT_LIFETIME_SECONDS` (optional, defaults to 3600). Production credentials are configured through Render's environment variables and are not committed to Git.
+
+### Database Environments
+
+| Environment | Database | Storage |
+|---|---|---|
+| Local Flask development | SQLite | Local database file |
+| Docker Compose | PostgreSQL 16 | Persistent Docker volume |
+| Production (Render) | Neon PostgreSQL | Managed cloud database |
+
+Neon is used for the current hosted deployment. Developers running the application locally do not need a Neon or Render account.
+
+### Verify the Deployed Application
 
 ```bash
 curl -i https://project-manager-api-c5yk.onrender.com/health
 ```
 
-Expected status: 200 OK, with `{"status":"ok"}`.
+Expected status: `200 OK`, with `{"status":"ok"}`.
 
 ## API Usage
 
@@ -738,62 +718,58 @@ terminal output.
 
 ## Database Migrations
 
-This project uses SQLAlchemy for database models and Flask-Migrate
-for database schema management.
+Database models are defined using SQLAlchemy, and schema changes are
+managed through Flask-Migrate and Alembic. Migration scripts are tracked
+in version control to maintain a consistent database schema across
+environments.
 
-Migration scripts are tracked in version control to maintain
-a consistent database schema across environments.
+Existing migrations are applied automatically during Docker container
+startup. For initial database setup and migration verification, follow
+the instructions for [Docker Compose](#running-with-docker-compose)
+or [Local Development](#local-development).
 
-### Local Development
+### Creating a Migration
 
-When making changes to database models, generate a migration:
+After modifying database models, generate a migration using the local
+development environment:
 
 ```bash
 flask --app wsgi db migrate -m "Describe model changes"
 ```
 
-Review the generated migration, then apply it:
+Review the generated migration before applying it:
 
 ```bash
 flask --app wsgi db upgrade
 ```
 
-### Docker Compose
+### Applying Changes with Docker Compose
 
-Existing migrations are applied automatically to PostgreSQL on web
-container startup. After adding and reviewing a migration, rebuild and
-restart the web service to apply it:
+After adding and reviewing a migration, rebuild and restart the
+services to apply it:
 
 ```bash
 docker compose up --build -d
 ```
 
-For manual maintenance on an already running container, the same migration
-command can be invoked explicitly:
+For manual maintenance on an already running container:
 
 ```bash
 docker compose exec web flask --app wsgi db upgrade
 ```
 
-Inspect the current migration revision:
-
-```bash
-docker compose exec web flask --app wsgi db current
-```
-
-Existing migrations initialize the database schema without
-automatically transferring records between database engines.
+Migration scripts manage the database schema without automatically
+transferring records between database engines.
 
 ## Security
 
-- Passwords are hashed before storage.
-- JWT signatures and expiration are verified on protected routes.
-- Role-based access is enforced for administrative endpoints.
-- Project ownership is enforced on protected resources.
-- Secrets are supplied through environment variables at runtime.
-- Local environment files are excluded from version control and Docker builds.
-- PostgreSQL is accessed through the internal Docker network.
-- The Docker Compose web port is bound to localhost.
+- **Authentication and authorization:** Password hashing, JWT signature and expiration verification, role-based access, and resource ownership enforcement. See [Authentication](#authentication).
+- **Secrets management:** Credentials are supplied through environment variables. Local environment files are excluded from version control and Docker builds.
+- **Network isolation:** Docker Compose accesses PostgreSQL through its internal network without publishing a database port. The Docker Compose web service is bound to localhost.
+- **Request handling:** Incoming data is validated, and errors are returned using a consistent JSON structure. Clients cannot assign or modify project ownership directly.
+- **Production transport:** The hosted API is accessible through HTTPS.
+
+Use disposable accounts when testing the hosted API, and redact credentials and authentication tokens from shared terminal output.
 
 ## Future Development & Project Vision
 
