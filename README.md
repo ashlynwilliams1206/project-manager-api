@@ -1,4 +1,3 @@
-
 # Project Manager API
 
 A Flask REST API designed to help software engineering students organize
@@ -8,8 +7,16 @@ Users can register, authenticate, and create, view, update, and delete
 their own projects. The API enforces resource ownership and role-based
 access while providing consistent validation and error responses.
 
-This project is currently under active development as part of the
-BE106 Backend Project course.
+Developed as part of the BE106 Backend Project course.
+
+**Live API:** [project-manager-api-c5yk.onrender.com](https://project-manager-api-c5yk.onrender.com)
+
+**Live health check:** [/health](https://project-manager-api-c5yk.onrender.com/health)
+
+The API returns JSON responses and can be tested using curl. To run the
+application locally, follow the [Docker Compose instructions](#running-with-docker-compose).
+To test the deployed application without installing anything beyond curl,
+see [API Usage](#api-usage) and [Manual API Verification](#manual-api-verification).
 
 ## Features
 
@@ -81,23 +88,23 @@ project-manager-api/
 ```
 
 - `app/__init__.py` — Application factory, blueprint registration,
-  and global HTTP error handling.
+and global HTTP error handling.
 - `app/config.py` — Development, testing, and production configuration.
 - `app/extensions.py` — SQLAlchemy and Flask-Migrate extension instances.
 - `app/models.py` — User and Project database models and relationships.
 - `app/validation.py` — Shared JSON request validation.
 - `app/auth/routes.py` — Registration, login, profile management,
-  and admin access.
+and admin access.
 - `app/auth/decorators.py` — JWT verification and route protection.
 - `app/main/health.py` — Application health and connectivity endpoints.
 - `app/main/routes.py` — Project CRUD, ownership enforcement,
-  validation, and pagination.
+validation, and pagination.
 - `docs/` — Additional project documentation.
 - `migrations/` — Database schema migration history.
 - `Dockerfile` — Application image and Gunicorn startup configuration.
 - `docker-compose.yml` — Application and PostgreSQL service configuration.
 - `.dockerignore` — Excludes unnecessary and sensitive files from
-  Docker builds.
+Docker builds.
 - `requirements.txt` — Pinned Python dependencies.
 - `wsgi.py` — Application entry point and environment selection.
 
@@ -147,12 +154,6 @@ git clone https://github.com/ashlynwilliams1206/project-manager-api.git
 cd project-manager-api
 ```
 
-While Unit 4 is under development, switch to the Docker feature branch:
-
-```bash
-git switch feature/unit-4-docker
-```
-
 ### Environment Configuration
 
 Create a local environment file from the provided template:
@@ -170,7 +171,10 @@ Random hexadecimal values can be generated using:
 openssl rand -hex 32
 ```
 
-Generate separate values for the JWT secret and PostgreSQL password.
+Run the command twice and use a different generated value for each of
+`JWT_SECRET` and `POSTGRES_PASSWORD` in `.env`. Keep the example
+PostgreSQL username and database name unless you need to change them.
+Hexadecimal passwords avoid reserved characters in the database URI.
 
 | Variable | Description |
 |----------|-------------|
@@ -199,10 +203,15 @@ postgresql+psycopg://user:password@db:5432/database
 Development uses SQLite by default when DATABASE_URL is omitted.
 Testing and production require an explicit database URI.
 
-JWT_SECRET is required in all three environments.
+`JWT_SECRET` is required in all three environments. `JWT_LIFETIME_SECONDS`
+must be a positive integer.
 
-Keep .env local. It is excluded from version control and Docker
-builds, while .env.example is tracked as a configuration template.
+For Docker Compose, leave `APP_ENV` unset or set it to `production`, and
+leave `PORT` unset or set it to `5000` to match the container port mapping.
+For the local Flask development server, use `development`.
+
+Keep `.env` local. It is excluded from version control and Docker
+builds, while `.env.example` is tracked as a configuration template.
 
 ## Running with Docker Compose
 
@@ -221,7 +230,20 @@ docker compose version
 
 ### Build and Start
 
-From the project root:
+From a fresh clone, complete the repository and environment setup above
+before starting the containers:
+
+```bash
+git clone https://github.com/ashlynwilliams1206/project-manager-api.git
+cd project-manager-api
+cp .env.example .env
+```
+
+Skip these commands if you have already cloned the repository and created
+`.env`. Edit `.env` to replace both secret placeholders with separate
+values generated using `openssl rand -hex 32`.
+
+With Docker running, execute the following from the project root:
 
 ```bash
 docker compose up --build -d
@@ -254,17 +276,19 @@ docker compose logs --tail=30 web db
 
 ### Database Initialization
 
-Apply the existing database migrations inside the web container:
+Existing database migrations are applied automatically when the web
+container starts, before Gunicorn begins serving requests. No additional
+migration command is required for a fresh Docker Compose installation.
+If migrations fail, Gunicorn does not start; inspect the web service logs.
 
-```bash
-docker compose exec web flask --app wsgi db upgrade
-```
-
-Verify the current migration revision:
+After the web service has started, verify the current migration revision:
 
 ```bash
 docker compose exec web flask --app wsgi db current
+docker compose exec web flask --app wsgi db heads
 ```
+
+The current revision should match the head revision.
 
 The application is available at:
 
@@ -284,9 +308,11 @@ Expected status: 200 OK
 }
 ```
 
-The health endpoint confirms that the application is running.
-Database connectivity and schema initialization can be verified
-through the migration commands and database-backed API requests.
+The health endpoint confirms that the application is responding. It does
+not independently verify database connectivity. Use the migration commands
+and database-backed API requests to verify database initialization.
+If the web service is still starting, check `docker compose ps` and
+`docker compose logs --tail=30 web db` before retrying.
 
 ### Stop and Restart
 
@@ -302,18 +328,18 @@ Restart the services:
 docker compose up -d
 ```
 
-PostgreSQL data is persisted through the postgres_data named volume.
+PostgreSQL data is persisted through the `postgres_data` named volume.
 Removing and recreating the containers does not remove stored
 users or projects.
 
-Do not use docker compose down -v unless you intend to delete
+Do not use `docker compose down -v` unless you intend to delete
 the database volume and its stored data.
 
 ## Local Development
 
 ### Prerequisites
 
-- Python 3.14.8
+- Python 3.14 (developed with 3.14.8)
 - Git
 
 ### Installation
@@ -331,8 +357,15 @@ Install the dependencies:
 python -m pip install -r requirements.txt
 ```
 
-Ensure .env has been created and contains a valid JWT_SECRET
-and the local SQLite DATABASE_URL.
+Ensure `.env` has been created and contains a valid `JWT_SECRET`
+and `DATABASE_URL=sqlite:///dev.db`. For local development, do not use
+the container-only database hostname `db`.
+
+Select the development configuration in your shell:
+
+```bash
+export APP_ENV=development
+```
 
 ### Database Initialization
 
@@ -413,34 +446,76 @@ Project ownership is enforced when retrieving, updating,
 or deleting individual projects. Project collections are
 filtered by the authenticated user's ID.
 
+## Deployment
+
+The application is hosted on Render using the Dockerfile and a hosted
+PostgreSQL database. Gunicorn listens on the port assigned by the host,
+and existing migrations run automatically before the server starts.
+
+The hosted environment uses production configuration, a PostgreSQL
+`DATABASE_URL` compatible with the Psycopg driver, `JWT_SECRET`, and
+`JWT_LIFETIME_SECONDS` (optional, defaults to 3600). Production credentials
+are configured on the host, not committed to Git.
+
+Verify the deployed application:
+
+```bash
+curl -i https://project-manager-api-c5yk.onrender.com/health
+```
+
+Expected status: 200 OK, with `{"status":"ok"}`.
+
 ## API Usage
 
-The following examples use the Docker Compose host port.
-For local development, replace port 5001 with port 5000.
+Choose the base URL for the environment you want to test:
+
+| Environment | Base URL |
+|-------------|----------|
+| Docker Compose | `http://127.0.0.1:5001` |
+| Local Flask development | `http://127.0.0.1:5000` |
+| Live deployment | `https://project-manager-api-c5yk.onrender.com` |
+
+The examples below use a Bash or Zsh shell and curl. Set `BASE_URL` once
+before making requests:
+
+```bash
+BASE_URL="http://127.0.0.1:5001"
+```
+
+To test the hosted API instead:
+
+```bash
+BASE_URL="https://project-manager-api-c5yk.onrender.com"
+```
+
+Use disposable test accounts and projects, especially on the hosted API.
+The examples do not require an administrative account.
 
 ### Register a User
 
 ```bash
-curl -i -X POST http://127.0.0.1:5001/users \
+curl -i -X POST "$BASE_URL/users" \
   -H "Content-Type: application/json" \
   -d '{"email":"test@example.com","password":"ExamplePass123!"}'
 ```
 
 Expected status: 201 Created.
 
-Use a different email if the example account already exists.
+Use a different email if the example account already exists, and use
+the same email and password for the login request.
 
 ### Log In
 
 ```bash
-curl -i -X POST http://127.0.0.1:5001/login \
+curl -i -X POST "$BASE_URL/login" \
   -H "Content-Type: application/json" \
   -d '{"email":"test@example.com","password":"ExamplePass123!"}'
 ```
 
 Expected status: 200 OK.
 
-Copy the returned token into a local shell variable:
+The response contains a `token` field. Copy its value (without JSON
+quotation marks) into a local shell variable:
 
 ```bash
 TOKEN="your_jwt_here"
@@ -449,7 +524,7 @@ TOKEN="your_jwt_here"
 ### Create a Project
 
 ```bash
-curl -i -X POST http://127.0.0.1:5001/projects \
+curl -i -X POST "$BASE_URL/projects" \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
@@ -460,12 +535,21 @@ curl -i -X POST http://127.0.0.1:5001/projects \
   }'
 ```
 
-Expected status: 201 Created.
+Expected status: 201 Created. The response includes the project `id` and
+its owning `user_id`. Assign the actual returned project ID to a shell
+variable before continuing (the value below is only an example):
+
+```bash
+PROJECT_ID=1
+```
+
+The client must not supply `user_id`; the API assigns ownership using
+the authenticated user's identity.
 
 ### List Projects
 
 ```bash
-curl -i http://127.0.0.1:5001/projects \
+curl -i "$BASE_URL/projects" \
   -H "Authorization: Bearer $TOKEN"
 ```
 
@@ -474,18 +558,16 @@ Expected status: 200 OK.
 ### Retrieve a Project
 
 ```bash
-curl -i http://127.0.0.1:5001/projects/1 \
+curl -i "$BASE_URL/projects/$PROJECT_ID" \
   -H "Authorization: Bearer $TOKEN"
 ```
 
 Expected status: 200 OK.
 
-Use the actual ID returned when creating the project.
-
 ### Update a Project
 
 ```bash
-curl -i -X PATCH http://127.0.0.1:5001/projects/1 \
+curl -i -X PATCH "$BASE_URL/projects/$PROJECT_ID" \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"status":"completed"}'
@@ -496,16 +578,17 @@ Expected status: 200 OK.
 ### Delete a Project
 
 ```bash
-curl -i -X DELETE http://127.0.0.1:5001/projects/1 \
+curl -i -X DELETE "$BASE_URL/projects/$PROJECT_ID" \
   -H "Authorization: Bearer $TOKEN"
 ```
 
-Expected status: 204 No Content.
+Expected status: 204 No Content. Retrieving the same project afterward
+returns 404 Not Found. If you are also testing ownership, perform the
+cross-user requests below before deleting the project.
 
 ## Pagination
 
-The project collection endpoint supports pagination using
-the following query parameters:
+The project collection endpoint supports pagination using the following query parameters:
 
 | Parameter | Default | Accepted Values |
 |-----------|---------|-----------------|
@@ -515,7 +598,7 @@ the following query parameters:
 Example:
 
 ```bash
-curl -i "http://127.0.0.1:5001/projects?page=1&per_page=5" \
+curl -i "$BASE_URL/projects?page=1&per_page=5" \
   -H "Authorization: Bearer $TOKEN"
 ```
 
@@ -561,6 +644,98 @@ Common HTTP error statuses include:
 | 409 Conflict | Duplicate email address |
 | 500 Internal Server Error | Unexpected server error |
 
+## Manual API Verification
+
+The following checks can be performed against either the local Docker Compose API or the live deployment. Select the desired `BASE_URL` from [API Usage](#api-usage).
+
+### Verify Registration, Login, and Ownership
+
+1. Check `GET /health` for HTTP 200.
+2. Register User A and log in using the examples above. Save the returned
+
+   JWT in `TOKEN`.
+3. Create a project as User A and set `PROJECT_ID` to the returned ID.
+4. Retrieve the project using User A's token and confirm that its
+
+   `user_id` matches User A's registered ID.
+5. Register and log in as a different user (User B):
+
+```bash
+curl -i -X POST "$BASE_URL/users" \
+  -H "Content-Type: application/json" \
+  -d '{"email":"review-user-b@example.com","password":"ExamplePass456!"}'
+
+curl -i -X POST "$BASE_URL/login" \
+  -H "Content-Type: application/json" \
+  -d '{"email":"review-user-b@example.com","password":"ExamplePass456!"}'
+```
+
+Use a new email if needed. Copy User B's returned token into a separate
+shell variable, preserving User A's token:
+
+```bash
+TOKEN_B="user_b_jwt_here"
+```
+
+Try to retrieve, update, and delete User A's project as User B:
+
+```bash
+curl -i "$BASE_URL/projects/$PROJECT_ID" \
+  -H "Authorization: Bearer $TOKEN_B"
+
+curl -i -X PATCH "$BASE_URL/projects/$PROJECT_ID" \
+  -H "Authorization: Bearer $TOKEN_B" \
+  -H "Content-Type: application/json" \
+  -d '{"status":"completed"}'
+
+curl -i -X DELETE "$BASE_URL/projects/$PROJECT_ID" \
+  -H "Authorization: Bearer $TOKEN_B"
+```
+
+Each request should return 403 Forbidden with the following JSON:
+
+```json
+{
+  "code": "forbidden",
+  "message": "Access forbidden",
+  "details": {}
+}
+```
+
+`get_owned_project()` in `app/main/routes.py` loads the project by ID
+and compares its `user_id` with `g.current_user_id`, which is set by
+`token_required` in `app/auth/decorators.py` after JWT verification.
+The ownership check rejects a mismatched ID with HTTP 403.
+
+Finally, retrieve the project again with User A's token to confirm it
+still exists, then use User A's token to update and delete it. The API
+currently does not provide an account deletion endpoint, so the disposable
+user accounts remain in the database.
+
+### Expected Results
+
+| Request or scenario | Expected status |
+|---------------------|-----------------|
+| Health check | 200 |
+| Registration with a new email | 201 |
+| Duplicate registration | 409 |
+| Valid login | 200 |
+| Invalid login | 401 |
+| Protected request without a token | 401 |
+| Protected request with an expired or invalid token | 401 |
+| Create an owned project | 201 |
+| List or retrieve owned projects | 200 |
+| Update an owned project | 200 |
+| Cross-user GET, PATCH, or DELETE | 403 |
+| Regular user requesting `/admin/status` | 403 |
+| Invalid project data or pagination parameters | 400 |
+| Delete an owned project | 204 |
+| Retrieve a deleted project | 404 |
+
+These are manual verification instructions and expected responses, not
+recorded test results. Redact real credentials and JWTs from shared
+terminal output.
+
 ## Database Migrations
 
 This project uses SQLAlchemy for database models and Flask-Migrate
@@ -585,7 +760,16 @@ flask --app wsgi db upgrade
 
 ### Docker Compose
 
-Apply existing migrations to PostgreSQL:
+Existing migrations are applied automatically to PostgreSQL on web
+container startup. After adding and reviewing a migration, rebuild and
+restart the web service to apply it:
+
+```bash
+docker compose up --build -d
+```
+
+For manual maintenance on an already running container, the same migration
+command can be invoked explicitly:
 
 ```bash
 docker compose exec web flask --app wsgi db upgrade
@@ -607,10 +791,58 @@ automatically transferring records between database engines.
 - Role-based access is enforced for administrative endpoints.
 - Project ownership is enforced on protected resources.
 - Secrets are supplied through environment variables at runtime.
-- Local environment files are excluded from version control
-  and Docker builds.
+- Local environment files are excluded from version control and Docker builds.
 - PostgreSQL is accessed through the internal Docker network.
 - The Docker Compose web port is bound to localhost.
+
+## Future Development & Project Vision
+
+While the current implementation focuses on authenticated project management and resource ownership, the application is designed to evolve into a lightweight software project intelligence and development lifecycle management platform.
+
+The long-term objective is to bridge the gap between manually tracking development projects and understanding their actual implementation, structure, progress, and readiness.
+
+### Account Management and Developer Experience
+
+- Secure account deletion and associated resource cleanup.
+- Automated unit, integration, and API regression testing.
+- Reusable HTTP verification tools for local and deployed environments.
+- Interactive API documentation and browser-based endpoint testing.
+- A dedicated web interface for project management and analysis.
+
+### Project Import and Source Analysis
+
+- Import existing software projects through ZIP archives and authorized Git repository integrations.
+- Automatically detect programming languages, frameworks, dependencies, and application entry points.
+- Generate structured project inventories and architectural summaries.
+- Identify potentially sensitive files, missing configuration templates, and incomplete project documentation.
+- Support secure, resource-limited inspection of project files without executing uploaded source code.
+
+### Development History and Project Intelligence
+
+- Maintain versioned project snapshots and development checkpoints.
+- Compare project versions to identify structural changes, modified files, and implementation progress.
+- Associate development requirements and acceptance criteria with supporting implementation evidence.
+- Generate configurable project readiness, reproducibility, and deployment reports.
+- Identify potential documentation drift, dependency changes, and unresolved development requirements.
+- Produce portable project context and technical handoff packages for developers, reviewers, and AI-assisted development tools.
+
+### AI-Assisted Development
+
+- Generate context-aware project summaries and preliminary technical documentation.
+- Provide source-grounded project analysis and development recommendations.
+- Identify potential technical debt and opportunities for architectural improvement.
+- Recommend relevant test cases based on detected application behavior and requirements.
+- Support efficient context transfer between developers, projects, and AI coding assistants.
+
+### Long-Term Direction
+
+The application aims to provide an extensible, API-first foundation for managing not only software projects, but also the technical knowledge, development history, implementation evidence, and operational requirements associated with them.
+
+Future capabilities may support educational project assessment, developer onboarding, technical handoffs, software readiness evaluations, and automated development workflows.
+
+Development will prioritize modularity, security, portability, resource efficiency, and compatibility with existing development tools rather than attempting to replace them.
+
+These capabilities represent potential future extensions and are not requirements for running or evaluating the current backend implementation.
 
 ## License
 
